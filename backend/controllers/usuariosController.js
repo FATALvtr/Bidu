@@ -1,7 +1,9 @@
 
+const bcrypt = require('bcryptjs');
+
 const usuarios = [];
 
-function cadastrarUsuario(req, res) {
+async function cadastrarUsuario(req, res) {
     const { nome, email, senha, tipoPerfil } = req.body;
 
     // Verificar campos obrigatórios
@@ -29,12 +31,14 @@ function cadastrarUsuario(req, res) {
         });
     }
 
+    const senhaHash = await bcrypt.hash(senha, 10);
+
     // Criar usuário
     const novoUsuario = {
         id: usuarios.length + 1,
         nome,
         email,
-        senha,
+        senha: senhaHash,
         tipoPerfil
     };
 
