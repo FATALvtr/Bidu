@@ -1,7 +1,7 @@
 const usuariosRoutes = require('./routes/usuariosRoutes');
 const petsRoutes = require('./routes/petsRoutes');
 const passeiosRoutes = require('./routes/passeiosRoutes');
-
+const avaliacaoRoutes = require('./routes/avaliacaoRoutes');
 
 
 const express = require('express');
@@ -15,6 +15,9 @@ app.use(express.json());
 app.use('/api/pets', petsRoutes);
 app.use('/api/usuarios', usuariosRoutes);
 app.use('/api/passeios', passeiosRoutes);
+app.use('/api/avaliacao', avaliacaoRoutes);
+
+
 
 // Rota inicial da API
 app.get('/', (req, res) => {
