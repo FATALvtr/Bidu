@@ -1,4 +1,8 @@
 const usuariosRoutes = require('./routes/usuariosRoutes');
+const petsRoutes = require('./routes/petsRoutes');
+const passeiosRoutes = require('./routes/passeiosRoutes');
+
+
 
 const express = require('express');
 const cors = require('cors');
@@ -8,6 +12,9 @@ const app = express();
 // Configurações
 app.use(cors());
 app.use(express.json());
+app.use('/api/pets', petsRoutes);
+app.use('/api/usuarios', usuariosRoutes);
+app.use('/api/passeios', passeiosRoutes);
 
 // Rota inicial da API
 app.get('/', (req, res) => {
@@ -23,5 +30,3 @@ const PORT = 3000;
 app.listen(PORT, () => {
     console.log(`Servidor BIDU rodando na porta ${PORT}`);
 });
-
-app.use('/api/usuarios', usuariosRoutes);
