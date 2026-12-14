@@ -62,6 +62,7 @@ function listarUsuarios(req, res) {
 }
 
 module.exports = {
+    usuarios,
     cadastrarUsuario,
     listarUsuarios
 };
