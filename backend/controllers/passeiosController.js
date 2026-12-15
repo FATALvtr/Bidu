@@ -1,73 +1,229 @@
-const { usuarios } = require('./usuariosController');
-const { pets } = require('./petsController');
+const db = require('../database/database');
 
+// Solicitar passeio (o tutor é quem está logado)
+const solicitarPasseio = (req, res) => {
+    try {
+        const { pet_id, data, horario, endereco } = req.body;
 
-const passeios = [];
+        if (req.usuario.tipoPerfil !== 'tutor') {
+            return res.status(403).json({ mensagem: 'Apenas tutores solicitam passeios!' });
+        }
 
-function solicitarPasseio(req, res) {
-    const { petId, cuidadorId, data, rota } = req.body || {};
+        if (!pet_id || !data || !horario || !endereco) {
+            return res.status(400).json({ mensagem: 'Preencha todos os campos obrigatórios!' });
+        }
 
-    if (!petId || !cuidadorId || !data || !rota) {
-        return res.status(400).json({ mensagem: 'Preencha todos os campos!' });
+        const pet = db.prepare(
+            'SELECT id FROM pets WHERE id = ? AND usuario_id = ?'
+        ).get(pet_id, req.usuario.id);
+
+        if (!pet) {
+            return res.status(404).json({ mensagem: 'Pet não encontrado para este tutor!' });
+        }
+
+        const resultado = db.prepare(`
+            INSERT INTO passeios (tutor_id, pet_id, data, horario, endereco)
+            VALUES (?, ?, ?, ?, ?)
+        `).run(req.usuario.id, pet_id, data, horario, endereco);
+
+        return res.status(201).json({
+            mensagem: 'Passeio solicitado com sucesso!',
+            id: resultado.lastInsertRowid
+        });
+    } catch (erro) {
+        console.error(erro);
+        return res.status(500).json({ mensagem: 'Erro ao solicitar passeio.' });
     }
-
-    const pet = pets.find(p => p.id === petId);
-    const cuidador = usuarios.find(u => u.id === cuidadorId && u.tipoPerfil === 'cuidador');
-
-    if (!pet || !cuidador) {
-        return res.status(404).json({ mensagem: 'Pet ou cuidador não encontrado!' });
-    }
-
-    const passeio = { id: passeios.length + 1, petId, cuidadorId, data, rota, status: 'solicitado' };
-    passeios.push(passeio);
-
-    return res.status(201).json(passeio);
-}
-
-function listarPasseios(req, res) {
-    return res.json(passeios);
-}
-
-
-const proximoStatus = {
-    'solicitado': 'aceito',
-    'aceito': 'em andamento',
-    'em andamento': 'finalizado'
 };
 
-function avancarPasseio(req, res) {
-    const id = Number(req.params.id);
-    const passeio = passeios.find(p => p.id === id);
+// Listar passeios: tutor vê os seus; cuidador vê os pendentes e os que aceitou
+const listarPasseios = (req, res) => {
+    let passeios;
 
-    if (!passeio) {
-        return res.status(404).json({ mensagem: 'Passeio não encontrado!' });
+    if (req.usuario.tipoPerfil === 'tutor') {
+        passeios = db.prepare(
+            'SELECT * FROM passeios WHERE tutor_id = ? ORDER BY id DESC'
+        ).all(req.usuario.id);
+    } else {
+        passeios = db.prepare(`
+            SELECT * FROM passeios
+            WHERE status = 'pendente' OR cuidador_id = ?
+            ORDER BY id DESC
+        `).all(req.usuario.id);
     }
 
-    if (passeio.status === 'finalizado') {
-        return res.status(409).json({ mensagem: 'Passeio já finalizado!' });
+    return res.status(200).json(passeios);
+};
+
+// Buscar passeio por id
+const buscarPasseio = (req, res) => {
+    try {
+        const id = Number(req.params.id);
+
+        if (!Number.isInteger(id)) {
+            return res.status(400).json({ mensagem: 'Id inválido!' });
+        }
+
+        const passeio = db.prepare('SELECT * FROM passeios WHERE id = ?').get(id);
+
+        if (!passeio) {
+            return res.status(404).json({ mensagem: 'Passeio não encontrado!' });
+        }
+
+        const ehTutor = passeio.tutor_id === req.usuario.id;
+        const ehCuidador = passeio.cuidador_id === req.usuario.id;
+        const pendenteParaCuidador =
+            req.usuario.tipoPerfil === 'cuidador' && passeio.status === 'pendente';
+
+        if (!ehTutor && !ehCuidador && !pendenteParaCuidador) {
+            return res.status(403).json({ mensagem: 'Você não tem acesso a este passeio!' });
+        }
+
+        return res.status(200).json(passeio);
+    } catch (erro) {
+        console.error(erro);
+        return res.status(500).json({ mensagem: 'Erro ao buscar passeio.' });
     }
+};
 
-    passeio.status = proximoStatus[passeio.status];
-    return res.json(passeio);
-}
-function avaliarPasseio(req, res) {
-    const passeio = passeios.find(p => p.id === Number(req.params.id));
-    const { nota, comentario } = req.body || {};
+// Editar passeio (só o tutor dono, e só pendente)
+const editarPasseio = (req, res) => {
+    try {
+        const id = Number(req.params.id);
+        const { data, horario, endereco } = req.body;
 
-    if (!passeio) {
-        return res.status(404).json({ mensagem: 'Passeio não encontrado!' });
+        if (!Number.isInteger(id)) {
+            return res.status(400).json({ mensagem: 'Id inválido!' });
+        }
+
+        if (!data || !horario || !endereco) {
+            return res.status(400).json({ mensagem: 'Informe data, horário e endereço!' });
+        }
+
+        const passeio = db.prepare(
+            'SELECT id, tutor_id, status FROM passeios WHERE id = ?'
+        ).get(id);
+
+        if (!passeio) {
+            return res.status(404).json({ mensagem: 'Passeio não encontrado!' });
+        }
+
+        if (passeio.tutor_id !== req.usuario.id) {
+            return res.status(403).json({ mensagem: 'Este passeio não é seu!' });
+        }
+
+        if (passeio.status !== 'pendente') {
+            return res.status(409).json({ mensagem: 'Só é possível editar passeios pendentes!' });
+        }
+
+        db.prepare(`
+            UPDATE passeios SET data = ?, horario = ?, endereco = ? WHERE id = ?
+        `).run(data, horario, endereco.trim(), id);
+
+        const atualizado = db.prepare('SELECT * FROM passeios WHERE id = ?').get(id);
+
+        return res.status(200).json({
+            mensagem: 'Passeio atualizado com sucesso!',
+            passeio: atualizado
+        });
+    } catch (erro) {
+        console.error(erro);
+        return res.status(500).json({ mensagem: 'Erro ao editar passeio.' });
     }
+};
 
-    if (passeio.status !== 'finalizado' || passeio.nota) {
-        return res.status(409).json({ mensagem: 'Passeio não pode ser avaliado!' });
+// Cancelar passeio (só o tutor dono, e só pendente)
+const apagarPasseio = (req, res) => {
+    try {
+        const id = Number(req.params.id);
+
+        if (!Number.isInteger(id)) {
+            return res.status(400).json({ mensagem: 'Id inválido!' });
+        }
+
+        const passeio = db.prepare(
+            'SELECT id, tutor_id, status FROM passeios WHERE id = ?'
+        ).get(id);
+
+        if (!passeio) {
+            return res.status(404).json({ mensagem: 'Passeio não encontrado!' });
+        }
+
+        if (passeio.tutor_id !== req.usuario.id) {
+            return res.status(403).json({ mensagem: 'Este passeio não é seu!' });
+        }
+
+        if (passeio.status !== 'pendente') {
+            return res.status(409).json({ mensagem: 'Só é possível cancelar passeios pendentes!' });
+        }
+
+        db.prepare('DELETE FROM passeios WHERE id = ?').run(id);
+
+        return res.status(200).json({ mensagem: 'Passeio cancelado com sucesso!' });
+    } catch (erro) {
+        console.error(erro);
+        return res.status(500).json({ mensagem: 'Erro ao cancelar passeio.' });
     }
+};
 
-    if (!Number.isInteger(nota) || nota < 1 || nota > 5) {
-        return res.status(400).json({ mensagem: 'A nota deve ser de 1 a 5!' });
+// Cuidador aceita um passeio (o cuidador é quem está logado)
+const aceitarPasseio = (req, res) => {
+    try {
+        const id = Number(req.params.id);
+
+        if (req.usuario.tipoPerfil !== 'cuidador') {
+            return res.status(403).json({ mensagem: 'Apenas cuidadores aceitam passeios!' });
+        }
+
+        const passeio = db.prepare(
+            "SELECT id FROM passeios WHERE id = ? AND status = 'pendente'"
+        ).get(id);
+
+        if (!passeio) {
+            return res.status(404).json({ mensagem: 'Passeio não encontrado ou já aceito!' });
+        }
+
+        db.prepare(`
+            UPDATE passeios SET cuidador_id = ?, status = 'aceito' WHERE id = ?
+        `).run(req.usuario.id, id);
+
+        return res.status(200).json({ mensagem: 'Passeio aceito com sucesso!' });
+    } catch (erro) {
+        console.error(erro);
+        return res.status(500).json({ mensagem: 'Erro ao aceitar passeio.' });
     }
+};
 
-    passeio.nota = nota;
-    passeio.comentario = comentario;
-    return res.json(passeio);
-}
-module.exports = { passeios, solicitarPasseio, listarPasseios, avancarPasseio, avaliarPasseio };
+// Concluir passeio (só o cuidador que aceitou)
+const concluirPasseio = (req, res) => {
+    try {
+        const id = Number(req.params.id);
+
+        const resultado = db.prepare(`
+            UPDATE passeios
+            SET status = 'concluido'
+            WHERE id = ? AND cuidador_id = ? AND status = 'aceito'
+        `).run(id, req.usuario.id);
+
+        if (resultado.changes === 0) {
+            return res.status(400).json({
+                mensagem: 'Passeio não encontrado ou não pode ser concluído!'
+            });
+        }
+
+        return res.status(200).json({ mensagem: 'Passeio concluído com sucesso!' });
+    } catch (erro) {
+        console.error(erro);
+        return res.status(500).json({ mensagem: 'Erro ao concluir passeio.' });
+    }
+};
+
+module.exports = {
+    solicitarPasseio,
+    listarPasseios,
+    buscarPasseio,
+    editarPasseio,
+    apagarPasseio,
+    aceitarPasseio,
+    concluirPasseio
+};

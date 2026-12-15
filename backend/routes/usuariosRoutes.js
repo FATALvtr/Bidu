@@ -1,17 +1,29 @@
-
 const express = require('express');
-
 const router = express.Router();
+
+const autenticar = require('../middlewares/autenticar');
 
 const {
     cadastrarUsuario,
-    listarUsuarios
+    listarUsuarios,
+    loginUsuario,
+    logoutUsuario,
+    buscarUsuario,
+    editarUsuario,
+    apagarUsuario
 } = require('../controllers/usuariosController');
 
-// Cadastrar usuário
+// Rotas públicas
 router.post('/', cadastrarUsuario);
+router.post('/login', loginUsuario);
+router.post('/logout', logoutUsuario);
 
-// Listar usuários
+// A partir daqui, exige token
+router.use(autenticar);
+
 router.get('/', listarUsuarios);
+router.get('/:id', buscarUsuario);
+router.put('/:id', editarUsuario);
+router.delete('/:id', apagarUsuario);
 
 module.exports = router;
