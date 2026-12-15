@@ -1,6 +1,7 @@
 const { usuarios } = require('./usuariosController');
 const { pets } = require('./petsController');
 
+
 const passeios = [];
 
 function solicitarPasseio(req, res) {
@@ -27,7 +28,6 @@ function listarPasseios(req, res) {
     return res.json(passeios);
 }
 
-module.exports = { passeios, solicitarPasseio, listarPasseios, avancarPasseio };
 
 const proximoStatus = {
     'solicitado': 'aceito',
@@ -50,3 +50,24 @@ function avancarPasseio(req, res) {
     passeio.status = proximoStatus[passeio.status];
     return res.json(passeio);
 }
+function avaliarPasseio(req, res) {
+    const passeio = passeios.find(p => p.id === Number(req.params.id));
+    const { nota, comentario } = req.body || {};
+
+    if (!passeio) {
+        return res.status(404).json({ mensagem: 'Passeio não encontrado!' });
+    }
+
+    if (passeio.status !== 'finalizado' || passeio.nota) {
+        return res.status(409).json({ mensagem: 'Passeio não pode ser avaliado!' });
+    }
+
+    if (!Number.isInteger(nota) || nota < 1 || nota > 5) {
+        return res.status(400).json({ mensagem: 'A nota deve ser de 1 a 5!' });
+    }
+
+    passeio.nota = nota;
+    passeio.comentario = comentario;
+    return res.json(passeio);
+}
+module.exports = { passeios, solicitarPasseio, listarPasseios, avancarPasseio, avaliarPasseio };
