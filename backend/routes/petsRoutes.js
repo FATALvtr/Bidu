@@ -1,8 +1,17 @@
-const express = require('express');
-const router = express.Router();
-const { cadastrarPet, listarPets } = require('../controllers/petsController');
 
+const express = require('express');
+
+const router = express.Router();
+
+const {
+    cadastrarPet,
+    listarPets
+} = require('../controllers/petsController');
+
+// Cadastrar pet
 router.post('/', cadastrarPet);
-router.get('/', listarPets);
+
+// Listar pets de um tutor
+router.get('/tutor/:usuario_id', listarPets);
 
 module.exports = router;
