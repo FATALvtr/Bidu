@@ -1,13 +1,14 @@
-import { Pressable, StyleSheet, Text } from "react-native";
-
-import { MinTouchTarget, Radius } from "../constants/theme";
+import { ActivityIndicator, Pressable, StyleSheet } from "react-native";
+import { MinTouchTarget, Radius, Spacing } from "../constants/theme";
 import { useBiduTheme } from "../hooks/BiduTheme";
+import { BiduText } from "./BiduTypography";
 
 type BiduButtonProps = {
   label: string;
   onPress: () => void;
   secondary?: boolean;
   disabled?: boolean;
+  loading?: boolean;
 };
 
 export function BiduButton({
@@ -15,34 +16,31 @@ export function BiduButton({
   onPress,
   secondary = false,
   disabled = false,
+  loading = false,
 }: BiduButtonProps) {
   const { colors } = useBiduTheme();
+  const blocked = disabled || loading;
+  const foreground = disabled ? colors.textSecondary : secondary ? colors.text : colors.onPrimary;
 
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityState={{ disabled }}
-      disabled={disabled}
+      accessibilityState={{ disabled: blocked, busy: loading }}
+      disabled={blocked}
       onPress={onPress}
       style={({ pressed }) => [
         styles.button,
         {
-          backgroundColor: secondary
-            ? colors.backgroundElement
-            : colors.primary,
-          borderColor: secondary ? colors.border : colors.primary,
-          opacity: disabled ? 0.5 : pressed ? 0.8 : 1,
+          backgroundColor: disabled ? colors.muted : secondary ? colors.backgroundElement : colors.primary,
+          borderColor: disabled || secondary ? colors.border : colors.primary,
+          opacity: pressed && !blocked ? 0.85 : 1,
         },
       ]}
     >
-      <Text
-        style={[
-          styles.label,
-          { color: secondary ? colors.text : colors.onPrimary },
-        ]}
-      >
+      {loading ? <ActivityIndicator color={foreground} /> : null}
+      <BiduText variant="label" style={[styles.label, { color: foreground }]}>
         {label}
-      </Text>
+      </BiduText>
     </Pressable>
   );
 }
@@ -52,14 +50,17 @@ const styles = StyleSheet.create({
     minHeight: MinTouchTarget,
     borderRadius: Radius.pill,
     borderWidth: 1,
-    paddingVertical: 14,
-    paddingHorizontal: 24,
+    paddingVertical: Spacing.two + Spacing.one,
+    paddingHorizontal: Spacing.four,
+    flexDirection: "row",
+    gap: Spacing.two,
     justifyContent: "center",
     alignItems: "center",
   },
   label: {
     fontSize: 16,
-    fontWeight: "700",
+    lineHeight: 22,
     textAlign: "center",
+    flexShrink: 1,
   },
 });
