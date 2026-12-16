@@ -1,21 +1,15 @@
-
 import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
-import { useColorScheme } from "react-native";
-import {
-  SafeAreaProvider,
-} from "react-native-safe-area-context";
+import { SafeAreaProvider } from "react-native-safe-area-context";
 
-import { Colors } from "../constants/theme";
+import { BiduThemeProvider, useBiduTheme } from "../hooks/BiduTheme";
 
-export default function RootLayout() {
-  const isDark = useColorScheme() === "dark";
-  const colors = Colors[isDark ? "dark" : "light"];
+function AppLayout() {
+  const { mode, colors } = useBiduTheme();
 
   return (
-    <SafeAreaProvider>
-      <StatusBar style={isDark ? "light" : "dark"} />
-
+    <>
+      <StatusBar style={mode === "dark" ? "light" : "dark"} />
       <Stack
         screenOptions={{
           headerShown: false,
@@ -24,6 +18,16 @@ export default function RootLayout() {
           },
         }}
       />
+    </>
+  );
+}
+
+export default function RootLayout() {
+  return (
+    <SafeAreaProvider>
+      <BiduThemeProvider>
+        <AppLayout />
+      </BiduThemeProvider>
     </SafeAreaProvider>
   );
 }

@@ -1,3 +1,4 @@
+import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import {
   Pressable,
@@ -7,11 +8,10 @@ import {
   TextInput,
   View,
 } from "react-native";
-import { router, useLocalSearchParams } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { BiduButton } from "../components/BiduButton";
-import { Coleira, FundoBolhas } from "../components/Bolhas";
+import { FundoBolhas } from "../components/Bolhas";
 import { chamarApi, sessao } from "../components/api";
 
 export default function Entrar() {
@@ -79,8 +79,6 @@ export default function Entrar() {
           <Pressable accessibilityRole="button" onPress={() => router.replace("/")}>
             <Text style={styles.link}>← Voltar</Text>
           </Pressable>
-
-          <Coleira tamanho={96} />
 
           <Text accessibilityRole="header" style={styles.titulo}>
             {perfil === "tutor" ? "Sou tutor 🐶" : "Sou cuidador 🦮"}

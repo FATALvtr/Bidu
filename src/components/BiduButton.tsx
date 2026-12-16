@@ -1,16 +1,7 @@
+import { Pressable, StyleSheet, Text } from "react-native";
 
-import {
-  Pressable,
-  Text,
-  StyleSheet,
-  useColorScheme,
-} from "react-native";
-
-import {
-  Colors,
-  Radius,
-  MinTouchTarget,
-} from "../constants/theme";
+import { MinTouchTarget, Radius } from "../constants/theme";
+import { useBiduTheme } from "../hooks/BiduTheme";
 
 type BiduButtonProps = {
   label: string;
@@ -25,10 +16,7 @@ export function BiduButton({
   secondary = false,
   disabled = false,
 }: BiduButtonProps) {
-  const theme =
-    useColorScheme() === "dark" ? "dark" : "light";
-
-  const colors = Colors[theme];
+  const { colors } = useBiduTheme();
 
   return (
     <Pressable
@@ -42,9 +30,7 @@ export function BiduButton({
           backgroundColor: secondary
             ? colors.backgroundElement
             : colors.primary,
-          borderColor: secondary
-            ? colors.border
-            : colors.primary,
+          borderColor: secondary ? colors.border : colors.primary,
           opacity: disabled ? 0.5 : pressed ? 0.8 : 1,
         },
       ]}
@@ -52,11 +38,7 @@ export function BiduButton({
       <Text
         style={[
           styles.label,
-          {
-            color: secondary
-              ? colors.text
-              : colors.onPrimary,
-          },
+          { color: secondary ? colors.text : colors.onPrimary },
         ]}
       >
         {label}
@@ -75,7 +57,6 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     alignItems: "center",
   },
-
   label: {
     fontSize: 16,
     fontWeight: "700",
