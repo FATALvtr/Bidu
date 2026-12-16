@@ -5,8 +5,8 @@ import type { TextStyle } from "react-native";
 
 import { BricolageGrotesque_800ExtraBold } from "@expo-google-fonts/bricolage-grotesque";
 import {
-    Figtree_400Regular,
-    Figtree_600SemiBold,
+  Figtree_400Regular,
+  Figtree_600SemiBold,
 } from "@expo-google-fonts/figtree";
 
 const FontReady = createContext(false);
