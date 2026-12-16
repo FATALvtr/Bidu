@@ -1,0 +1,353 @@
+import { useCallback, useEffect, useState } from "react";
+import {
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
+import { Redirect, router } from "expo-router";
+import { SafeAreaView } from "react-native-safe-area-context";
+
+import { BiduButton } from "../components/BiduButton";
+import { chamarApi, sessao } from "../components/api";
+
+type Aba = "pet" | "rank" | "tutor";
+
+type Pet = {
+  id: number;
+  nome: string;
+  especie: string;
+  raca: string | null;
+  idade: number | null;
+  porte: string | null;
+};
+
+const PET_VAZIO = { nome: "", especie: "", raca: "", idade: "", porte: "" };
+
+export default function Painel() {
+  const usuario = sessao.usuario;
+
+  const [aba, setAba] = useState<Aba>("pet");
+  const [perfilAberto, setPerfilAberto] = useState(false);
+  const [pets, setPets] = useState<Pet[] | null>(null);
+  const [form, setForm] = useState(PET_VAZIO);
+  const [aviso, setAviso] = useState("");
+  const [deixarDepois, setDeixarDepois] = useState(false);
+  const [salvando, setSalvando] = useState(false);
+
+  const carregarPets = useCallback(async () => {
+    if (!usuario) return;
+    try {
+      const { ok, corpo } = await chamarApi(`/pets/tutor/${usuario.id}`);
+      if (ok) setPets(corpo);
+      else setAviso(corpo.mensagem);
+    } catch {
+      setAviso("Não consegui falar com o servidor.");
+    }
+  }, [usuario]);
+
+  useEffect(() => {
+    carregarPets();
+  }, [carregarPets]);
+
+  // Sem login, volta para a tela inicial
+  if (!usuario) return <Redirect href="/" />;
+
+  const mudar = (campo: keyof typeof PET_VAZIO) => (valor: string) =>
+    setForm((atual) => ({ ...atual, [campo]: valor }));
+
+  async function salvarPet() {
+    if (salvando) return;
+    if (!form.nome.trim() || !form.especie.trim()) {
+      setAviso("Informe nome e espécie do pet.");
+      return;
+    }
+    if (form.idade && !/^\d+$/.test(form.idade)) {
+      setAviso("A idade deve ser um número inteiro.");
+      return;
+    }
+    setSalvando(true);
+    try {
+      const { ok, corpo } = await chamarApi("/pets", "POST", {
+        ...form,
+        idade: form.idade ? Number(form.idade) : null,
+      });
+      setAviso(corpo.mensagem);
+      if (ok) {
+        setForm(PET_VAZIO);
+        await carregarPets();
+      }
+    } catch {
+      setAviso("Não consegui falar com o servidor.");
+    } finally {
+      setSalvando(false);
+    }
+  }
+
+  async function sair() {
+    try {
+      await chamarApi("/usuarios/logout", "POST");
+    } catch {
+      // mesmo sem resposta, encerra a sessão no app
+    }
+    sessao.token = "";
+    sessao.usuario = null;
+    router.replace("/");
+  }
+
+  function abrirCadastro() {
+    setAviso("");
+    setPerfilAberto(true);
+  }
+
+  const mostrarConvite =
+    usuario.tipoPerfil === "cuidador" && pets?.length === 0 && !deixarDepois;
+
+  const abas: { id: Aba; icone: string; nome: string }[] = [
+    { id: "pet", icone: "🐾", nome: "Pet" },
+    { id: "rank", icone: "🏆", nome: "Rank" },
+    {
+      id: "tutor",
+      icone: "👤",
+      nome: usuario.tipoPerfil === "tutor" ? "Tutor" : "Cuidador",
+    },
+  ];
+
+  return (
+    <SafeAreaView style={styles.tela}>
+      {/* Área de perfil no topo */}
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ expanded: perfilAberto }}
+        onPress={() => {
+          setAviso("");
+          setPerfilAberto(!perfilAberto);
+        }}
+        style={styles.topo}
+      >
+        <View style={styles.avatar}>
+          <Text style={styles.avatarTexto}>
+            {usuario.nome.charAt(0).toUpperCase()}
+          </Text>
+        </View>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.topoNome}>Olá, {usuario.nome}</Text>
+          <Text style={styles.topoTipo}>{usuario.tipoPerfil}</Text>
+        </View>
+        <Text style={styles.topoNome}>{perfilAberto ? "✕" : "✏️"}</Text>
+      </Pressable>
+
+      <ScrollView
+        contentContainerStyle={styles.rolagem}
+        keyboardShouldPersistTaps="handled"
+      >
+        <View style={styles.conteudo}>
+          {perfilAberto ? (
+            <View style={styles.cartao}>
+              <Text style={styles.titulo}>Cadastrar pet 🐶</Text>
+              {(
+                [
+                  ["nome", "Nome do pet"],
+                  ["especie", "Espécie (cachorro, gato...)"],
+                  ["raca", "Raça"],
+                  ["idade", "Idade (anos)"],
+                ] as const
+              ).map(([campo, rotulo]) => (
+                <TextInput
+                  key={campo}
+                  style={styles.campo}
+                  placeholder={rotulo}
+                  placeholderTextColor="#7A6250"
+                  accessibilityLabel={rotulo}
+                  keyboardType={campo === "idade" ? "number-pad" : "default"}
+                  value={form[campo]}
+                  onChangeText={mudar(campo)}
+                />
+              ))}
+
+              <Text style={styles.texto}>Porte</Text>
+              <View style={styles.linha}>
+                {["Pequeno", "Médio", "Grande"].map((porte) => (
+                  <Pressable
+                    key={porte}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: form.porte === porte }}
+                    onPress={() => mudar("porte")(porte)}
+                    style={[styles.chip, form.porte === porte && styles.chipAtivo]}
+                  >
+                    <Text style={styles.chipTexto}>{porte}</Text>
+                  </Pressable>
+                ))}
+              </View>
+
+              {!!aviso && <Text style={styles.aviso}>{aviso}</Text>}
+              <BiduButton
+                label={salvando ? "Salvando..." : "Salvar pet"}
+                disabled={salvando}
+                onPress={salvarPet}
+              />
+            </View>
+          ) : aba === "pet" ? (
+            <>
+              {mostrarConvite && (
+                <View style={[styles.cartao, styles.convite]}>
+                  <Text style={styles.titulo}>Você também tem um pet? 🐾</Text>
+                  <Text style={styles.texto}>
+                    Cadastre o seu agora ou deixe para depois.
+                  </Text>
+                  <BiduButton label="Cadastrar meu pet" onPress={abrirCadastro} />
+                  <BiduButton
+                    label="Cadastrar mais tarde"
+                    secondary
+                    onPress={() => setDeixarDepois(true)}
+                  />
+                </View>
+              )}
+
+              <Text style={styles.titulo}>Meus pets</Text>
+              {!!aviso && <Text style={styles.aviso}>{aviso}</Text>}
+              {pets?.length === 0 && (
+                <Text style={styles.texto}>Nenhum pet cadastrado ainda.</Text>
+              )}
+              {pets?.map((pet) => (
+                <View key={pet.id} style={styles.cartao}>
+                  <Text style={styles.petNome}>🐶 {pet.nome}</Text>
+                  <Text style={styles.texto}>
+                    {[
+                      pet.especie,
+                      pet.raca,
+                      pet.idade != null ? `${pet.idade} ano(s)` : null,
+                      pet.porte,
+                    ]
+                      .filter(Boolean)
+                      .join(" • ")}
+                  </Text>
+                </View>
+              ))}
+              <BiduButton label="+ Adicionar pet" onPress={abrirCadastro} />
+            </>
+          ) : aba === "rank" ? (
+            <View style={styles.cartao}>
+              <Text style={styles.titulo}>Ranking 🏆</Text>
+              <Text style={styles.texto}>
+                Em breve: os cuidadores mais bem avaliados.
+              </Text>
+            </View>
+          ) : (
+            <View style={styles.cartao}>
+              <Text style={styles.titulo}>Meu perfil</Text>
+              <Text style={styles.texto}>Nome: {usuario.nome}</Text>
+              <Text style={styles.texto}>E-mail: {usuario.email}</Text>
+              <Text style={styles.texto}>Perfil: {usuario.tipoPerfil}</Text>
+              <BiduButton label="Sair" onPress={sair} />
+            </View>
+          )}
+        </View>
+      </ScrollView>
+
+      {/* Menu flutuante: a aba ativa vira uma bolinha */}
+      <View style={styles.menu}>
+        {abas.map((item) => {
+          const ativa = aba === item.id && !perfilAberto;
+          return (
+            <Pressable
+              key={item.id}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: ativa }}
+              onPress={() => {
+                setAba(item.id);
+                setPerfilAberto(false);
+                setAviso("");
+              }}
+              style={[styles.item, ativa && styles.itemAtivo]}
+            >
+              <Text style={{ fontSize: ativa ? 30 : 24 }}>{item.icone}</Text>
+              {!ativa && <Text style={styles.itemNome}>{item.nome}</Text>}
+            </Pressable>
+          );
+        })}
+      </View>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  tela: { flex: 1, backgroundColor: "#FFF3E2" },
+  topo: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    padding: 20,
+    backgroundColor: "#1A100A",
+    borderBottomLeftRadius: 28,
+    borderBottomRightRadius: 28,
+  },
+  avatar: {
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+    backgroundColor: "#F08A2E",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  avatarTexto: { fontSize: 22, fontWeight: "900", color: "#1A100A" },
+  topoNome: { fontSize: 18, fontWeight: "800", color: "#FFF3E2" },
+  topoTipo: { color: "#E9D6BD", textTransform: "capitalize" },
+  rolagem: { padding: 20, paddingBottom: 130, alignItems: "center" },
+  conteudo: { width: "100%", maxWidth: 480, gap: 14 },
+  cartao: {
+    backgroundColor: "#FFFCF7",
+    borderRadius: 24,
+    borderWidth: 1,
+    borderColor: "#E5CBA8",
+    padding: 18,
+    gap: 12,
+  },
+  convite: { borderColor: "#F08A2E", borderWidth: 2 },
+  titulo: { fontSize: 22, fontWeight: "800", color: "#1A100A" },
+  texto: { fontSize: 16, color: "#5C4636" },
+  petNome: { fontSize: 18, fontWeight: "800", color: "#1A100A" },
+  aviso: { color: "#963C0E", fontWeight: "700" },
+  campo: {
+    backgroundColor: "#FFF3E2",
+    color: "#1A100A",
+    borderRadius: 999,
+    paddingHorizontal: 20,
+    paddingVertical: 12,
+    fontSize: 16,
+  },
+  linha: { flexDirection: "row", gap: 8 },
+  chip: {
+    flex: 1,
+    alignItems: "center",
+    paddingVertical: 12,
+    borderRadius: 999,
+    backgroundColor: "#FFF3E2",
+  },
+  chipAtivo: { backgroundColor: "#F08A2E" },
+  chipTexto: { fontWeight: "700", color: "#1A100A" },
+  menu: {
+    position: "absolute",
+    bottom: 20,
+    alignSelf: "center",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    padding: 8,
+    borderRadius: 999,
+    backgroundColor: "#FFFFFF",
+    borderWidth: 1,
+    borderColor: "#E5CBA8",
+  },
+  item: {
+    width: 72,
+    height: 72,
+    borderRadius: 36,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  itemAtivo: { backgroundColor: "#F08A2E" },
+  itemNome: { fontSize: 12, color: "#5C4636" },
+});

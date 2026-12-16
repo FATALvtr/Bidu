@@ -1,6 +1,5 @@
 import { useState } from "react";
 import {
-  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -13,28 +12,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import { BiduButton } from "../components/BiduButton";
 import { Coleira, FundoBolhas } from "../components/Bolhas";
-
-// Descobre o endereço do backend (porta 3000)
-function enderecoApi() {
-  if (process.env.EXPO_PUBLIC_API_URL) return process.env.EXPO_PUBLIC_API_URL;
-  if (Platform.OS !== "web" || typeof window === "undefined") {
-    return "http://localhost:3000";
-  }
-  const { protocol, hostname } = window.location;
-  if (hostname.endsWith(".app.github.dev")) {
-    return `${protocol}//${hostname.replace(/-\d+\.app/, "-3000.app")}`;
-  }
-  return `http://${hostname}:3000`;
-}
-
-async function enviar(caminho: string, dados: object) {
-  const resposta = await fetch(`${enderecoApi()}/api/usuarios${caminho}`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(dados),
-  });
-  return { ok: resposta.ok, corpo: await resposta.json() };
-}
+import { chamarApi, sessao } from "../components/api";
 
 export default function Entrar() {
   const params = useLocalSearchParams<{ perfil?: string }>();
@@ -46,7 +24,6 @@ export default function Entrar() {
   const [senha, setSenha] = useState("");
   const [aviso, setAviso] = useState("");
   const [carregando, setCarregando] = useState(false);
-  const [logado, setLogado] = useState("");
 
   async function confirmar() {
     if (carregando) return;
@@ -58,7 +35,7 @@ export default function Entrar() {
     setAviso("");
     try {
       if (cadastro) {
-        const { ok, corpo } = await enviar("", {
+        const { ok, corpo } = await chamarApi("/usuarios", "POST", {
           nome,
           email,
           senha,
@@ -70,13 +47,18 @@ export default function Entrar() {
           setSenha("");
         }
       } else {
-        const { ok, corpo } = await enviar("/login", { email, senha });
+        const { ok, corpo } = await chamarApi("/usuarios/login", "POST", {
+          email,
+          senha,
+        });
         if (!ok) {
           setAviso(corpo.mensagem);
         } else if (corpo.usuario.tipoPerfil !== perfil) {
           setAviso(`Esta conta é de ${corpo.usuario.tipoPerfil}.`);
         } else {
-          setLogado(corpo.usuario.nome);
+          sessao.token = corpo.token;
+          sessao.usuario = corpo.usuario;
+          router.replace("/painel");
         }
       }
     } catch {
@@ -104,68 +86,59 @@ export default function Entrar() {
             {perfil === "tutor" ? "Sou tutor 🐶" : "Sou cuidador 🦮"}
           </Text>
 
-          {logado ? (
-            <>
-              <Text style={styles.texto}>Olá, {logado}! Login realizado. 🐾</Text>
-              <BiduButton label="Sair" onPress={() => router.replace("/")} />
-            </>
-          ) : (
-            <>
-              <Text style={styles.texto}>
-                {cadastro ? "Crie sua conta" : "Entre na sua conta"}
-              </Text>
+          <Text style={styles.texto}>
+            {cadastro ? "Crie sua conta" : "Entre na sua conta"}
+          </Text>
 
-              {cadastro && (
-                <TextInput
-                  style={styles.campo}
-                  placeholder="🐾  Nome"
-                  placeholderTextColor="#7A6250"
-                  accessibilityLabel="Nome"
-                  value={nome}
-                  onChangeText={setNome}
-                />
-              )}
-              <TextInput
-                style={styles.campo}
-                placeholder="✉️  E-mail"
-                placeholderTextColor="#7A6250"
-                accessibilityLabel="E-mail"
-                autoCapitalize="none"
-                keyboardType="email-address"
-                value={email}
-                onChangeText={setEmail}
-              />
-              <TextInput
-                style={styles.campo}
-                placeholder="🦴  Senha (mínimo 8 caracteres)"
-                placeholderTextColor="#7A6250"
-                accessibilityLabel="Senha"
-                secureTextEntry
-                value={senha}
-                onChangeText={setSenha}
-                onSubmitEditing={confirmar}
-              />
-
-              {!!aviso && <Text style={styles.aviso}>{aviso}</Text>}
-
-              <BiduButton
-                label={carregando ? "Aguarde..." : cadastro ? "Cadastrar" : "Entrar"}
-                disabled={carregando}
-                onPress={confirmar}
-              />
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => {
-                  setCadastro(!cadastro);
-                  setAviso("");
-                }}
-              >
-                <Text style={styles.link}>
-                  {cadastro ? "Já tenho conta" : "Criar uma conta"}
-                </Text>
-              </Pressable>
-            </>
+          {cadastro && (
+            <TextInput
+              style={styles.campo}
+              placeholder="🐾  Nome"
+              placeholderTextColor="#7A6250"
+              accessibilityLabel="Nome"
+              value={nome}
+              onChangeText={setNome}
+            />
           )}
+          <TextInput
+            style={styles.campo}
+            placeholder="✉️  E-mail"
+            placeholderTextColor="#7A6250"
+            accessibilityLabel="E-mail"
+            autoCapitalize="none"
+            keyboardType="email-address"
+            value={email}
+            onChangeText={setEmail}
+          />
+          <TextInput
+            style={styles.campo}
+            placeholder="🦴  Senha (mínimo 8 caracteres)"
+            placeholderTextColor="#7A6250"
+            accessibilityLabel="Senha"
+            secureTextEntry
+            value={senha}
+            onChangeText={setSenha}
+            onSubmitEditing={confirmar}
+          />
+
+          {!!aviso && <Text style={styles.aviso}>{aviso}</Text>}
+
+          <BiduButton
+            label={carregando ? "Aguarde..." : cadastro ? "Cadastrar" : "Entrar"}
+            disabled={carregando}
+            onPress={confirmar}
+          />
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => {
+              setCadastro(!cadastro);
+              setAviso("");
+            }}
+          >
+            <Text style={styles.link}>
+              {cadastro ? "Já tenho conta" : "Criar uma conta"}
+            </Text>
+          </Pressable>
         </View>
       </ScrollView>
     </SafeAreaView>

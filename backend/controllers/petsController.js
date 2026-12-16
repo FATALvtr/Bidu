@@ -5,10 +5,6 @@ const cadastrarPet = (req, res) => {
     try {
         const { nome, especie, raca, idade, porte } = req.body;
 
-        if (req.usuario.tipoPerfil !== 'tutor') {
-            return res.status(403).json({ mensagem: 'Apenas tutores cadastram pets!' });
-        }
-
         if (!nome || !especie) {
             return res.status(400).json({ mensagem: 'Informe nome e espécie do pet!' });
         }
