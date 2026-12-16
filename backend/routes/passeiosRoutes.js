@@ -1,5 +1,7 @@
 const express = require('express');
 const router = express.Router();
+const autenticar = require('../middlewares/autenticar');
+router.use(autenticar);
 
 const {
     solicitarPasseio,

@@ -433,3 +433,5 @@ const styles = StyleSheet.create({
     lineHeight: 21,
     fontSize: 13,
     marginTop: 8,
+      }
+});
