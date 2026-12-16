@@ -1,4 +1,3 @@
-import { useState } from "react";
 import {
   ScrollView,
   View,
@@ -8,21 +7,11 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Colors, Radius } from "../constants/theme";
-import { BiduButton } from "../components/BiduButton";
+import { router } from "expo-router";
+import { BolhaPerfil, Coleira } from "../components/Bolhas";
 
-const roles = {
-  tutor: {
-    title: "Encontre cuidado para seu pet",
-    body: "Cadastre seus pets, solicite passeios e acompanhe os serviços.",
-  },
-  cuidador: {
-    title: "Cuide de quem faz parte da família",
-    body: "Organize sua disponibilidade e acompanhe suas solicitações de passeio.",
-  },
-};
 export default function Home() {
   const c = Colors[useColorScheme() === "dark" ? "dark" : "light"];
-  const [role, setRole] = useState<keyof typeof roles>("tutor");
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: c.background }]}>
       <ScrollView contentContainerStyle={styles.scroll}>
@@ -53,35 +42,23 @@ export default function Home() {
           >
             Como você quer usar o BIDU?
           </Text>
-          <BiduButton
-            label="Sou tutor"
-            secondary={role !== "tutor"}
-            onPress={() => setRole("tutor")}
-          />
-          <BiduButton
-            label="Sou cuidador"
-            secondary={role !== "cuidador"}
-            onPress={() => setRole("cuidador")}
-          />
-          <View
-            style={[
-              styles.panel,
-              { backgroundColor: c.backgroundElement, borderColor: c.border },
-            ]}
-          >
-            <Text
-              accessibilityRole="header"
-              style={[styles.heading, { color: c.text }]}
-            >
-              {roles[role].title}
-            </Text>
-            <Text style={[styles.body, { color: c.textSecondary }]}>
-              {roles[role].body}
-            </Text>
-            <Text style={[styles.note, { color: c.textSecondary }]}>
-              Prévia visual — integração com o backend ainda não implementada.
-            </Text>
+          <View style={styles.bolhas}>
+            <BolhaPerfil
+              icone="🐶"
+              titulo="Sou tutor"
+              onPress={() =>
+                router.push({ pathname: "/entrar", params: { perfil: "tutor" } })
+              }
+            />
+            <BolhaPerfil
+              icone="🦮"
+              titulo="Sou cuidador"
+              onPress={() =>
+                router.push({ pathname: "/entrar", params: { perfil: "cuidador" } })
+              }
+            />
           </View>
+          <Coleira />
           <Text style={[styles.note, { color: c.textSecondary }]}>
             BIDU · Cuidado com responsabilidade
           </Text>
@@ -119,8 +96,12 @@ const styles = StyleSheet.create({
   },
   title: { fontSize: 40, fontWeight: "800", color: "#FFF3E2", lineHeight: 46 },
   lead: { fontSize: 18, lineHeight: 27, color: "#E9D6BD" },
+  bolhas: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    justifyContent: "center",
+    gap: 20,
+  },
   heading: { fontSize: 22, fontWeight: "800" },
-  panel: { borderWidth: 1, borderRadius: Radius.panel, padding: 20, gap: 12 },
-  body: { fontSize: 16, lineHeight: 24 },
   note: { fontSize: 14, lineHeight: 21 },
 });
