@@ -1,0 +1,44 @@
+name: AUTH.2 - PostgreSQL descartável
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  auth2-sql:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: bidu_mobile_auth2_test
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: bidu_local_ci_only
+        options: >-
+          --health-cmd "pg_isready -U postgres -d bidu_mobile_auth2_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+
+      - name: Preparar banco descartável
+        env:
+          CONTAINER_ID: ${{ job.services.postgres.id }}
+        run: docker exec -i "$CONTAINER_ID" psql -X -U postgres -d bidu_mobile_auth2_test -v ON_ERROR_STOP=1 < supabase/tests/auth2_test_bootstrap.sql
+
+      - name: Aplicar rascunho AUTH.2 exclusivamente no banco local
+        env:
+          CONTAINER_ID: ${{ job.services.postgres.id }}
+        run: docker exec -i "$CONTAINER_ID" psql -X -U postgres -d bidu_mobile_auth2_test -v ON_ERROR_STOP=1 < supabase/drafts/auth2_schema_draft.sql
+
+      - name: Validar RLS e integridade
+        env:
+          CONTAINER_ID: ${{ job.services.postgres.id }}
+        run: docker exec -i "$CONTAINER_ID" psql -X -U postgres -d bidu_mobile_auth2_test -v ON_ERROR_STOP=1 < supabase/tests/auth2_rls_test.sql
