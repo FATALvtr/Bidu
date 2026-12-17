@@ -20,7 +20,7 @@ const cadastrarPet = (req, res) => {
         });
     } catch (erro) {
         console.error(erro);
-        return res.status(500).json({ mensagem: 'Erro ao cadastrar pet.' });
+        return res.status(500).json({ mensagem: 'Erro ao cadastrar pet: ' + erro.message });
     }
 };
 
