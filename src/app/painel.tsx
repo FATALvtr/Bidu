@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from "react";
+import { Redirect, router } from "expo-router";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Pressable,
   ScrollView,
@@ -7,10 +8,10 @@ import {
   TextInput,
   View,
 } from "react-native";
-import { Redirect, router } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { BiduButton } from "../components/BiduButton";
+import { BiduThemeToggle, useBiduColors } from "../components/BiduUI";
 import { chamarApi, sessao } from "../components/api";
 
 type Aba = "pet" | "rank" | "tutor";
@@ -28,6 +29,8 @@ const PET_VAZIO = { nome: "", especie: "", raca: "", idade: "", porte: "" };
 
 export default function Painel() {
   const usuario = sessao.usuario;
+  const c = useBiduColors();
+  const styles = useMemo(() => criarEstilos(c), [c]);
 
   const [aba, setAba] = useState<Aba>("pet");
   const [perfilAberto, setPerfilAberto] = useState(false);
@@ -118,26 +121,29 @@ export default function Painel() {
   return (
     <SafeAreaView style={styles.tela}>
       {/* Área de perfil no topo */}
-      <Pressable
-        accessibilityRole="button"
-        accessibilityState={{ expanded: perfilAberto }}
-        onPress={() => {
-          setAviso("");
-          setPerfilAberto(!perfilAberto);
-        }}
-        style={styles.topo}
-      >
-        <View style={styles.avatar}>
-          <Text style={styles.avatarTexto}>
-            {usuario.nome.charAt(0).toUpperCase()}
-          </Text>
-        </View>
-        <View style={{ flex: 1 }}>
-          <Text style={styles.topoNome}>Olá, {usuario.nome}</Text>
-          <Text style={styles.topoTipo}>{usuario.tipoPerfil}</Text>
-        </View>
-        <Text style={styles.topoNome}>{perfilAberto ? "✕" : "✏️"}</Text>
-      </Pressable>
+      <View style={styles.topo}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ expanded: perfilAberto }}
+          onPress={() => {
+            setAviso("");
+            setPerfilAberto(!perfilAberto);
+          }}
+          style={styles.perfilBotao}
+        >
+          <View style={styles.avatar}>
+            <Text style={styles.avatarTexto}>
+              {usuario.nome.charAt(0).toUpperCase()}
+            </Text>
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.topoNome}>Olá, {usuario.nome}</Text>
+            <Text style={styles.topoTipo}>{usuario.tipoPerfil}</Text>
+          </View>
+          <Text style={styles.topoNome}>{perfilAberto ? "✕" : "✏️"}</Text>
+        </Pressable>
+        <BiduThemeToggle />
+      </View>
 
       <ScrollView
         contentContainerStyle={styles.rolagem}
@@ -159,7 +165,7 @@ export default function Painel() {
                   key={campo}
                   style={styles.campo}
                   placeholder={rotulo}
-                  placeholderTextColor="#7A6250"
+                  placeholderTextColor={c.textSecondary}
                   accessibilityLabel={rotulo}
                   keyboardType={campo === "idade" ? "number-pad" : "default"}
                   value={form[campo]}
@@ -177,7 +183,7 @@ export default function Painel() {
                     onPress={() => mudar("porte")(porte)}
                     style={[styles.chip, form.porte === porte && styles.chipAtivo]}
                   >
-                    <Text style={styles.chipTexto}>{porte}</Text>
+                    <Text style={[styles.chipTexto, form.porte === porte && styles.chipTextoAtivo]}>{porte}</Text>
                   </Pressable>
                 ))}
               </View>
@@ -273,81 +279,89 @@ export default function Painel() {
   );
 }
 
-const styles = StyleSheet.create({
-  tela: { flex: 1, backgroundColor: "#FFF3E2" },
-  topo: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-    padding: 20,
-    backgroundColor: "#1A100A",
-    borderBottomLeftRadius: 28,
-    borderBottomRightRadius: 28,
-  },
-  avatar: {
-    width: 52,
-    height: 52,
-    borderRadius: 26,
-    backgroundColor: "#F08A2E",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  avatarTexto: { fontSize: 22, fontWeight: "900", color: "#1A100A" },
-  topoNome: { fontSize: 18, fontWeight: "800", color: "#FFF3E2" },
-  topoTipo: { color: "#E9D6BD", textTransform: "capitalize" },
-  rolagem: { padding: 20, paddingBottom: 130, alignItems: "center" },
-  conteudo: { width: "100%", maxWidth: 480, gap: 14 },
-  cartao: {
-    backgroundColor: "#FFFCF7",
-    borderRadius: 24,
-    borderWidth: 1,
-    borderColor: "#E5CBA8",
-    padding: 18,
-    gap: 12,
-  },
-  convite: { borderColor: "#F08A2E", borderWidth: 2 },
-  titulo: { fontSize: 22, fontWeight: "800", color: "#1A100A" },
-  texto: { fontSize: 16, color: "#5C4636" },
-  petNome: { fontSize: 18, fontWeight: "800", color: "#1A100A" },
-  aviso: { color: "#963C0E", fontWeight: "700" },
-  campo: {
-    backgroundColor: "#FFF3E2",
-    color: "#1A100A",
-    borderRadius: 999,
-    paddingHorizontal: 20,
-    paddingVertical: 12,
-    fontSize: 16,
-  },
-  linha: { flexDirection: "row", gap: 8 },
-  chip: {
-    flex: 1,
-    alignItems: "center",
-    paddingVertical: 12,
-    borderRadius: 999,
-    backgroundColor: "#FFF3E2",
-  },
-  chipAtivo: { backgroundColor: "#F08A2E" },
-  chipTexto: { fontWeight: "700", color: "#1A100A" },
-  menu: {
-    position: "absolute",
-    bottom: 20,
-    alignSelf: "center",
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-    padding: 8,
-    borderRadius: 999,
-    backgroundColor: "#FFFFFF",
-    borderWidth: 1,
-    borderColor: "#E5CBA8",
-  },
-  item: {
-    width: 72,
-    height: 72,
-    borderRadius: 36,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  itemAtivo: { backgroundColor: "#F08A2E" },
-  itemNome: { fontSize: 12, color: "#5C4636" },
-});
+function criarEstilos(c: ReturnType<typeof useBiduColors>) {
+  return StyleSheet.create({
+    tela: { flex: 1, backgroundColor: c.background },
+    topo: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 12,
+      padding: 20,
+      backgroundColor: c.backgroundElement,
+      borderBottomWidth: 1,
+      borderColor: c.border,
+      borderBottomLeftRadius: 28,
+      borderBottomRightRadius: 28,
+    },
+    perfilBotao: { flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", gap: 12 },
+    avatar: {
+      width: 52,
+      height: 52,
+      borderRadius: 26,
+      backgroundColor: c.primary,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    avatarTexto: { fontSize: 22, fontWeight: "900", color: c.onPrimary },
+    topoNome: { fontSize: 18, fontWeight: "800", color: c.text },
+    topoTipo: { color: c.textSecondary, textTransform: "capitalize" },
+    rolagem: { padding: 20, paddingBottom: 130, alignItems: "center" },
+    conteudo: { width: "100%", maxWidth: 480, gap: 14 },
+    cartao: {
+      backgroundColor: c.backgroundElement,
+      borderRadius: 24,
+      borderWidth: 1,
+      borderColor: c.border,
+      padding: 18,
+      gap: 12,
+    },
+    convite: { borderColor: c.primary, borderWidth: 2 },
+    titulo: { fontSize: 22, fontWeight: "800", color: c.text },
+    texto: { fontSize: 16, color: c.textSecondary },
+    petNome: { fontSize: 18, fontWeight: "800", color: c.text },
+    aviso: { color: c.link, fontWeight: "700" },
+    campo: {
+      backgroundColor: c.background,
+      color: c.text,
+      borderRadius: 999,
+      borderWidth: 1,
+      borderColor: c.border,
+      paddingHorizontal: 20,
+      paddingVertical: 12,
+      fontSize: 16,
+    },
+    linha: { flexDirection: "row", gap: 8 },
+    chip: {
+      flex: 1,
+      alignItems: "center",
+      paddingVertical: 12,
+      borderRadius: 999,
+      backgroundColor: c.background,
+    },
+    chipAtivo: { backgroundColor: c.primary },
+    chipTexto: { fontWeight: "700", color: c.text },
+    chipTextoAtivo: { color: c.onPrimary },
+    menu: {
+      position: "absolute",
+      bottom: 20,
+      alignSelf: "center",
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 10,
+      padding: 8,
+      borderRadius: 999,
+      backgroundColor: c.backgroundElement,
+      borderWidth: 1,
+      borderColor: c.border,
+    },
+    item: {
+      width: 72,
+      height: 72,
+      borderRadius: 36,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    itemAtivo: { backgroundColor: c.primary },
+    itemNome: { fontSize: 12, color: c.textSecondary },
+  });
+}
