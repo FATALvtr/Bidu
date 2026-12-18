@@ -22,13 +22,7 @@ import {
   BiduThemeToggle,
   useBiduColors,
 } from "../components/BiduUI";
-import { chamarApi, sessao } from "../components/api";
 import { MinTouchTarget, Spacing } from "../constants/theme";
-
-type Aviso = {
-  message: string;
-  kind: "success" | "error";
-};
 
 export default function Entrar() {
   const c = useBiduColors();
@@ -36,78 +30,9 @@ export default function Entrar() {
   const perfil = params.perfil === "cuidador" ? "cuidador" : "tutor";
 
   const [cadastro, setCadastro] = useState(false);
-  const [nome, setNome] = useState("");
-  const [email, setEmail] = useState("");
-  const [senha, setSenha] = useState("");
-  const [mostrarSenha, setMostrarSenha] = useState(false);
-  const [aviso, setAviso] = useState<Aviso | null>(null);
-  const [carregando, setCarregando] = useState(false);
-
-  // Mantém as rotas, o payload e as regras de autenticação existentes.
-  async function confirmar() {
-    if (carregando) return;
-
-    if (!email || !senha || (cadastro && !nome)) {
-      setAviso({ message: "Preencha todos os campos.", kind: "error" });
-      return;
-    }
-
-    setCarregando(true);
-    setAviso(null);
-
-    try {
-      if (cadastro) {
-        const { ok, corpo } = await chamarApi("/usuarios", "POST", {
-          nome,
-          email,
-          senha,
-          tipoPerfil: perfil,
-        });
-
-        setAviso({
-          message: corpo.mensagem,
-          kind: ok ? "success" : "error",
-        });
-
-        if (ok) {
-          setCadastro(false);
-          setSenha("");
-          setMostrarSenha(false);
-        }
-      } else {
-        const { ok, corpo } = await chamarApi("/usuarios/login", "POST", {
-          email,
-          senha,
-        });
-
-        if (!ok) {
-          setAviso({ message: corpo.mensagem, kind: "error" });
-        } else if (corpo.usuario.tipoPerfil !== perfil) {
-          setAviso({
-            message: `Esta conta é de ${corpo.usuario.tipoPerfil}.`,
-            kind: "error",
-          });
-        } else {
-          sessao.token = corpo.token;
-          sessao.usuario = corpo.usuario;
-          router.replace("/painel");
-        }
-      }
-    } catch {
-      setAviso({
-        message: "Não consegui falar com o servidor. O backend está ligado?",
-        kind: "error",
-      });
-    } finally {
-      setCarregando(false);
-    }
-  }
 
   function alternarFormulario() {
-    if (carregando) return;
     setCadastro((atual) => !atual);
-    setMostrarSenha(false);
-    setAviso(null);
   }
 
   return (
@@ -129,12 +54,10 @@ export default function Entrar() {
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Voltar para a tela inicial"
-              accessibilityState={{ disabled: carregando }}
-              disabled={carregando}
               onPress={() => router.replace("/")}
               style={({ pressed }) => [
                 styles.link,
-                { opacity: carregando ? 0.5 : pressed ? 0.7 : 1 },
+                { opacity: pressed ? 0.7 : 1 },
               ]}
             >
               <BiduText variant="label" tone="link">
@@ -151,8 +74,8 @@ export default function Entrar() {
               title={cadastro ? "Crie sua conta" : "Entre na sua conta"}
               subtitle={
                 cadastro
-                  ? "Preencha seus dados para criar seu perfil."
-                  : "Continue com seu e-mail e senha."
+                  ? "Cadastro temporariamente indisponível."
+                  : "Login temporariamente indisponível."
               }
             />
 
@@ -163,9 +86,8 @@ export default function Entrar() {
                   placeholder="Seu nome completo"
                   autoComplete="name"
                   autoCapitalize="words"
-                  editable={!carregando}
-                  value={nome}
-                  onChangeText={setNome}
+                  editable={false}
+                  value=""
                 />
               ) : null}
 
@@ -176,9 +98,8 @@ export default function Entrar() {
                 autoCapitalize="none"
                 autoCorrect={false}
                 keyboardType="email-address"
-                editable={!carregando}
-                value={email}
-                onChangeText={setEmail}
+                editable={false}
+                value=""
               />
 
               <View style={styles.senhaGrupo}>
@@ -189,38 +110,19 @@ export default function Entrar() {
                   autoComplete={cadastro ? "new-password" : "current-password"}
                   autoCapitalize="none"
                   autoCorrect={false}
-                  secureTextEntry={!mostrarSenha}
+                  secureTextEntry
                   returnKeyType="go"
-                  editable={!carregando}
-                  value={senha}
-                  onChangeText={setSenha}
-                  onSubmitEditing={confirmar}
+                  editable={false}
+                  value=""
                 />
-
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={mostrarSenha ? "Ocultar senha" : "Mostrar senha"}
-                  accessibilityState={{ disabled: carregando }}
-                  disabled={carregando}
-                  onPress={() => setMostrarSenha((atual) => !atual)}
-                  style={({ pressed }) => [
-                    styles.link,
-                    styles.senhaAcao,
-                    { opacity: carregando ? 0.5 : pressed ? 0.7 : 1 },
-                  ]}
-                >
-                  <BiduText variant="label" tone="link">
-                    {mostrarSenha ? "Ocultar senha" : "Mostrar senha"}
-                  </BiduText>
-                </Pressable>
               </View>
 
-              {aviso ? <BiduNotice message={aviso.message} kind={aviso.kind} /> : null}
+              <BiduNotice message="Estamos preparando a nova autenticação. Nenhum dado será enviado." />
 
               <BiduButton
-                label={carregando ? "Aguarde..." : cadastro ? "Cadastrar" : "Entrar"}
-                loading={carregando}
-                onPress={confirmar}
+                label={cadastro ? "Cadastrar" : "Entrar"}
+                disabled
+                onPress={() => {}}
               />
             </BiduCard>
 
@@ -232,7 +134,6 @@ export default function Entrar() {
               <BiduButton
                 label={cadastro ? "Entrar na minha conta" : "Criar uma conta"}
                 secondary
-                disabled={carregando}
                 onPress={alternarFormulario}
               />
             </View>
@@ -273,9 +174,6 @@ const styles = StyleSheet.create({
   },
   senhaGrupo: {
     gap: Spacing.half,
-  },
-  senhaAcao: {
-    alignSelf: "flex-end",
   },
   alternativa: {
     gap: Spacing.two,
