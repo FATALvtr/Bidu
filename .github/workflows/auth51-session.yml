@@ -1,0 +1,44 @@
+name: AUTH.5.1 - Sessão e autorização offline
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "src/**"
+      - "scripts/auth3-config.test.mjs"
+      - "scripts/auth4-registration.test.mjs"
+      - "scripts/auth51-session.test.mjs"
+      - ".github/workflows/auth51-session.yml"
+      - "package.json"
+      - "package-lock.json"
+      - "tsconfig.json"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  auth51:
+    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      EXPO_PUBLIC_BIDU_SUPABASE_ENABLED: "false"
+      CI: "true"
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: "22.20.0"
+
+      - name: Testar configuração, cadastro e sessão sem rede
+        run: node --experimental-strip-types --test scripts/auth3-config.test.mjs scripts/auth4-registration.test.mjs scripts/auth51-session.test.mjs
+
+      - name: Instalar dependências do lockfile
+        run: npm ci --no-audit --no-fund
+
+      - name: Validar TypeScript do projeto
+        run: npx --no-install tsc --noEmit
