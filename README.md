@@ -1,56 +1,27 @@
-# Welcome to your Expo app 👋
+BIDU Mobile
+Aplicativo Expo SDK 58 para tutores e cuidadores.
+Desenvolvimento
+Na raiz do projeto, execute:
+npm ci
+npx expo start --clear
+As rotas estão em src/app; o design compartilhado em src/components,
+src/constants e src/hooks. O cliente Supabase está em src/lib.
+Autenticação em preparação
+O cliente Supabase fica desativado por padrão. Copie .env.example para
+.env.local se ainda não existir; mantenha a flag false e a chave vazia.
+Nunca coloque chaves secretas ou service_role em variáveis públicas.
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+Nesta fase podemos visualizar as telas de login/cadastro e alternar temas,
+mas os formulários estão bloqueados. O painel redireciona para a tela inicial.
+Seu componente visual está preservado em src/components/PainelView.tsx,
+para integração futura exclusivamente com uma sessão real.
 
-## Get started
-
-1. Install dependencies
-
-   ```bash
-   npm install
-   ```
-
-2. Start the app
-
-   ```bash
-   npx expo start
-   ```
-
-In the output, you'll find options to open the app in a
-
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
-
-You can start developing by editing the files inside the **src/app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
-
-```bash
-npm run reset-project
-```
-
-This command will move the starter code to the **example** directory and create a blank **src/app** directory where you can start developing.
-
-### Other setup steps
-
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
-
-## Learn more
-
-To learn more about developing your project with Expo, look at the following resources:
-
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
-
-## Join the community
-
-Join our community of developers creating universal apps.
-
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+Não há chamadas à API antiga. Não execute os rascunhos SQL no banco remoto.
+A homologação AUTH.2 usa apenas PostgreSQL descartável.
+Validação
+npx tsc --noEmit
+npx expo lint
+npx expo-doctor
+node --experimental-strip-types --test scripts/auth3-config.test.mjs
+A integração real, armazenamento seguro de sessão, provisionamento de perfis
+e as operações de pets exigem etapas próprias de implementação e teste.
