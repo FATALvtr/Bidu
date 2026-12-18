@@ -106,7 +106,11 @@ export default function Entrar() {
                 <BiduField
                   label="Senha"
                   placeholder="Digite sua senha"
-                  hint={cadastro ? "Mínimo de 8 caracteres." : undefined}
+                  hint={
+                    cadastro
+                      ? "Mínimo de 12 caracteres; até 72 bytes."
+                      : undefined
+                  }
                   autoComplete={cadastro ? "new-password" : "current-password"}
                   autoCapitalize="none"
                   autoCorrect={false}
@@ -116,6 +120,19 @@ export default function Entrar() {
                   value=""
                 />
               </View>
+
+              {cadastro ? (
+                <BiduField
+                  label="Confirmar senha"
+                  placeholder="Repita sua senha"
+                  autoComplete="new-password"
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  secureTextEntry
+                  editable={false}
+                  value=""
+                />
+              ) : null}
 
               <BiduNotice message="Estamos preparando a nova autenticação. Nenhum dado será enviado." />
 
