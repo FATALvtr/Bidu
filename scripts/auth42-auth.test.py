@@ -45,7 +45,7 @@ def validate_config(path):
     require(config["db"]["port"] == int(DB_PORT), "Porta DB inesperada.")
     require(config["auth"]["enable_signup"] is False, "Signup deve estar bloqueado.")
     require(config["auth"]["enable_anonymous_sign_ins"] is False, "Login anônimo proibido.")
-    require(config["auth"]["email"]["enable_signup"] is False, "Signup por email proibido.")
+    require(config["auth"]["email"]["enable_signup"] is True, "Provedor de login por email deve estar ativo.")
     require(config["auth"]["email"]["enable_confirmations"] is True, "Confirmação obrigatória.")
     require(config["db"]["seed"]["enabled"] is False, "Seed desnecessário.")
     return config
@@ -137,13 +137,36 @@ def test():
                 raw = response.read()
                 return response.status, json.loads(raw) if raw else None
         except urllib.error.HTTPError as exc:
-            exc.close()
-            return exc.code, None
+            # Extrair somente códigos públicos conhecidos do Auth, nunca mensagens,
+            # credenciais ou corpo de erro completo. O PostgREST permanece inalterado.
+            auth_error = None
+            try:
+                if path.startswith("/auth/"):
+                    code = exc.headers.get("x-sb-error-code")
+                    if not code:
+                        try:
+                            payload = json.loads(exc.read(65536))
+                            if isinstance(payload, dict):
+                                code = payload.get("error_code") or payload.get("code")
+                        except (ValueError, UnicodeError):
+                            pass
+                    known = ("signup_disabled", "email_not_confirmed",
+                             "invalid_credentials", "email_provider_disabled",
+                             "validation_failed", "over_request_rate_limit")
+                    auth_error = {"auth_error": code if code in known else "unknown"}
+            finally:
+                exc.close()
+            return exc.code, auth_error
 
     def expect(label, result, codes, predicate=lambda body: True):
         nonlocal total
         code, body = result
-        require(code in codes and predicate(body), f"{label}: resultado inesperado (HTTP {code}).")
+        reason = body.get("auth_error") if isinstance(body, dict) else None
+        detail = f", Auth {reason}" if reason in ("signup_disabled", "email_not_confirmed",
+            "invalid_credentials", "email_provider_disabled", "validation_failed",
+            "over_request_rate_limit", "unknown") else ""
+        require(code in codes and predicate(body),
+                f"{label}: resultado inesperado (HTTP {code}{detail}).")
         total += 1
         print("PASS " + label)
         return body
@@ -168,7 +191,8 @@ def test():
     password = secrets.token_urlsafe(32)
     blocked_email = "blocked-auth42@example.invalid"
     expect("cadastro público negado", request("/auth/v1/signup", "POST",
-           data={"email": blocked_email, "password": password}), (400, 403, 422))
+           data={"email": blocked_email, "password": password}), (422,),
+           lambda b: b == {"auth_error": "signup_disabled"})
     require(sql("select count(*) from auth.users;") == "0", "Signup criou usuário.")
 
     def create(label, confirmed):
@@ -190,7 +214,8 @@ def test():
         result = request("/auth/v1/token?grant_type=password", "POST",
                          data={"email": email, "password": pw})
         if not valid:
-            expect("login sem confirmação rejeitado", result, (400, 401, 403, 422))
+            expect("login sem confirmação rejeitado", result, (400,),
+                   lambda b: b == {"auth_error": "email_not_confirmed"})
             return None
         body = expect("login com JWT real", result, (200,),
                       lambda b: isinstance(b, dict) and bool(b.get("access_token"))
@@ -209,7 +234,8 @@ def test():
     outsider = create("sem-perfil", True)
     login(unconfirmed, valid=False)
     expect("senha incorreta rejeitada", request("/auth/v1/token?grant_type=password", "POST",
-           data={"email": tutor[1], "password": secrets.token_urlsafe(32)}), (400, 401, 403))
+           data={"email": tutor[1], "password": secrets.token_urlsafe(32)}), (400,),
+           lambda b: b == {"auth_error": "invalid_credentials"})
 
     tutor_token = login(tutor)
     caregiver_token = login(caregiver)

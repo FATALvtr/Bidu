@@ -25,7 +25,9 @@ enable_signup = false
 enable_anonymous_sign_ins = false
 
 [auth.email]
-enable_signup = false
+# Na CLI 2.39.2, esta opção habilita o provedor de login por email.
+# A inscrição pública continua bloqueada por [auth] enable_signup = false.
+enable_signup = true
 enable_confirmations = true
 
 [storage]
