@@ -1,0 +1,58 @@
+name: AUTH.4.2 - Auth real descartável
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "supabase/drafts/**"
+      - "supabase/tests/auth42/**"
+      - "scripts/auth42-auth.test.py"
+      - ".github/workflows/auth42-auth.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  auth42:
+    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      CI: "true"
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+
+      - uses: supabase/setup-cli@1dedf2c611547ede7232d26866dd3c56ab903bbb
+        with:
+          version: "2.39.2"
+
+      - name: Preparar configuração e cópias SQL descartáveis
+        run: |
+          supabase --version
+          supabase start --help
+          supabase status --help
+          supabase stop --help
+          python3 scripts/auth42-auth.test.py prepare
+
+      - name: Iniciar Supabase isolado
+        run: |
+          cd "$RUNNER_TEMP/bidu-auth42"
+          test ! -e supabase/.temp/project-ref
+          supabase start >/dev/null 2>&1 || { echo "Falha ao iniciar o Supabase descartável."; exit 1; }
+
+      - name: Testar Auth real, JWT, provisionamento e RLS
+        run: python3 scripts/auth42-auth.test.py test
+
+      - name: Descartar serviços e dados locais
+        if: always()
+        timeout-minutes: 2
+        run: |
+          work="$RUNNER_TEMP/bidu-auth42"
+          if test -f "$work/supabase/config.toml"; then
+            cd "$work"
+            test ! -e supabase/.temp/project-ref
+            supabase stop --no-backup >/dev/null 2>&1
+          fi

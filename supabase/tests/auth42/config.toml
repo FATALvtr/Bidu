@@ -1,0 +1,35 @@
+# Somente para cópia ao diretório descartável do GitHub Actions.
+project_id = "bidu-auth42-ci"
+
+[api]
+enabled = true
+port = 55321
+schemas = ["bidu_mobile"]
+extra_search_path = ["extensions"]
+
+[db]
+port = 55322
+shadow_port = 55320
+major_version = 15
+
+[db.seed]
+enabled = false
+
+[studio]
+enabled = false
+
+[auth]
+enabled = true
+site_url = "http://localhost:5173"
+enable_signup = false
+enable_anonymous_sign_ins = false
+
+[auth.email]
+enable_signup = false
+enable_confirmations = true
+
+[storage]
+enabled = false
+
+[realtime]
+enabled = false
